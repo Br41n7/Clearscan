@@ -1,0 +1,363 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Admin Dashboard - ClearScan{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1><i class="fas fa-cog"></i> Administrator Dashboard</h1>
+            <p class="text-muted">System overview and administration controls for ClearScan AI.</p>
+        </div>
+    </div>
+
+    <!-- System Statistics -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ total_users }}</h4>
+                            <p class="mb-0">Total Users</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-users fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ total_scans }}</h4>
+                            <p class="mb-0">Total Scans</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-x-ray fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ total_models }}</h4>
+                            <p class="mb-0">AI Models</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-brain fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ total_jobs }}</h4>
+                            <p class="mb-0">Training Jobs</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-tasks fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Health -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-heartbeat"></i> System Health</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span>Active Training Jobs</span>
+                                <span class="badge bg-{% if active_jobs > 0 %}warning{% else %}success{% endif %}">{{ active_jobs }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span>Failed Jobs</span>
+                                <span class="badge bg-{% if failed_jobs > 0 %}danger{% else %}success{% endif %}">{{ failed_jobs }}</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span>Storage Usage</span>
+                                <span class="badge bg-info">Normal</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span>System Status</span>
+                                <span class="badge bg-success">Online</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts and Activity -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-line"></i> Daily Scans (Last 30 Days)</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="dailyScansChart" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-pie"></i> User Distribution</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="userDistributionChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Activity and Model Performance -->
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-clock"></i> Recent Scans</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_scans %}
+                        {% for scan in recent_scans %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <small class="d-block">{{ scan.user.username }}</small>
+                                <small class="text-muted">{{ scan.created_at|date:"M d, H:i" }}</small>
+                            </div>
+                            <span class="badge bg-{% if scan.status == 'completed' %}success{% elif scan.status == 'processing' %}warning{% else %}secondary{% endif %}">
+                                {{ scan.get_status_display }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No recent scans.</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-user-plus"></i> New Users</h5>
+                </div>
+                <div class="card-body">
+                    {% if new_users %}
+                        {% for user in new_users %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <small class="d-block">{{ user.username }}</small>
+                                <small class="text-muted">{{ user.get_user_type_display }}</small>
+                            </div>
+                            <small>{{ user.date_joined|date:"M d" }}</small>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No new users recently.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-robot"></i> Recent Training Jobs</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_jobs %}
+                        {% for job in recent_jobs %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <small class="d-block">{{ job.name }}</small>
+                                <small class="text-muted">{{ job.trainer.username }}</small>
+                            </div>
+                            <span class="badge bg-{% if job.status == 'completed' %}success{% elif job.status == 'running' %}primary{% else %}secondary{% endif %}">
+                                {{ job.get_status_display }}
+                            </span>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No recent training jobs.</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Quick Admin Actions -->
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-tools"></i> Admin Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="/admin/" class="btn btn-outline-primary">
+                            <i class="fas fa-cogs"></i> Django Admin
+                        </a>
+                        <a href="{% url 'system_analytics' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-chart-bar"></i> System Analytics
+                        </a>
+                        <a href="{% url 'model_performance' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-brain"></i> Model Performance
+                        </a>
+                        <a href="{% url 'user_activity' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-users"></i> User Activity
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-brain"></i> Top Performing Models</h5>
+                </div>
+                <div class="card-body">
+                    {% if model_stats %}
+                        {% for model in model_stats %}
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div>
+                                <h6 class="mb-1">{{ model.name }}</h6>
+                                <small class="text-muted">v{{ model.version }}</small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-success">{{ model.accuracy|floatformat:3 }}</span>
+                                <small class="d-block text-muted">Accuracy</small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No models with performance data.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Daily Scans Chart
+const dailyScansCtx = document.getElementById('dailyScansChart').getContext('2d');
+const dailyScansData = {
+    labels: [{% for scan in daily_scans %}'{{ scan.date|date:"M d" }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+    datasets: [{
+        label: 'Scans',
+        data: [{% for scan in daily_scans %}{{ scan.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+        borderColor: 'rgb(75, 192, 192)',
+        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+        tension: 0.1
+    }, {
+        label: 'New Users',
+        data: [{% for user in daily_users %}{{ user.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+        borderColor: 'rgb(255, 99, 132)',
+        backgroundColor: 'rgba(255, 99, 132, 0.1)',
+        tension: 0.1
+    }]
+};
+
+new Chart(dailyScansCtx, {
+    type: 'line',
+    data: dailyScansData,
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    stepSize: 1
+                }
+            }
+        }
+    }
+});
+
+// User Distribution Chart
+const userDistCtx = document.getElementById('userDistributionChart').getContext('2d');
+const userData = {
+    labels: [{% for stat in user_stats %}'{{ stat.user_type|title }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+    datasets: [{
+        data: [{% for stat in user_stats %}{{ stat.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+        backgroundColor: [
+            '#FF6384',
+            '#36A2EB',
+            '#FFCE56',
+            '#4BC0C0',
+            '#9966FF'
+        ]
+    }]
+};
+
+new Chart(userDistCtx, {
+    type: 'doughnut',
+    data: userData,
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+
+// Auto-refresh dashboard data
+setInterval(function() {
+    fetch('{% url "api_dashboard_stats" %}')
+        .then(response => response.json())
+        .then(data => {
+            // Update statistics cards
+            console.log('Dashboard stats updated:', data);
+        })
+        .catch(error => console.error('Error fetching dashboard stats:', error));
+}, 60000); // Update every minute
+
+// Real-time activity feed
+setInterval(function() {
+    fetch('{% url "api_real_time_activity" %}')
+        .then(response => response.json())
+        .then(data => {
+            console.log('Recent activity:', data.activity);
+            // Could update recent activity sections
+        })
+        .catch(error => console.error('Error fetching activity:', error));
+}, 30000); // Update every 30 seconds
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>

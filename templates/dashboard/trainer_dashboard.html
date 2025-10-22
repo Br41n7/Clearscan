@@ -1,0 +1,331 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Trainer Dashboard - ClearScan{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Header -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h1><i class="fas fa-brain"></i> AI Trainer Dashboard</h1>
+            <p class="text-muted">Welcome back, {{ user.first_name }}! Manage your AI models and training jobs.</p>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ total_jobs }}</h4>
+                            <p class="mb-0">Total Jobs</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-tasks fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ completed_jobs }}</h4>
+                            <p class="mb-0">Completed</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-check-circle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ running_jobs }}</h4>
+                            <p class="mb-0">Running</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-play-circle fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <h4>{{ success_rate|floatformat:1 }}%</h4>
+                            <p class="mb-0">Success Rate</p>
+                        </div>
+                        <div class="align-self-center">
+                            <i class="fas fa-percentage fa-2x"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-line"></i> Training Activity (Last 30 Days)</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="monthlyJobsChart" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-pie"></i> Job Status Distribution</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="jobStatusChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Jobs and Quick Actions -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="fas fa-clock"></i> Recent Training Jobs</h5>
+                    <a href="{% url 'job_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body">
+                    {% if recent_jobs %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Status</th>
+                                        <th>Progress</th>
+                                        <th>Epochs</th>
+                                        <th>Accuracy</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for job in recent_jobs %}
+                                    <tr>
+                                        <td>{{ job.name }}</td>
+                                        <td>
+                                            <span class="badge bg-{% if job.status == 'completed' %}success{% elif job.status == 'running' %}primary{% elif job.status == 'failed' %}danger{% elif job.status == 'pending' %}warning{% else %}secondary{% endif %}">
+                                                {{ job.get_status_display }}
+                                            </span>
+                                        </td>
+                                        <td>
+                                            {% if job.status == 'running' %}
+                                                <div class="progress" style="height: 20px;">
+                                                    <div class="progress-bar" role="progressbar" style="width: {{ job.progress }}%">
+                                                        {{ job.progress|floatformat:0 }}%
+                                                    </div>
+                                                </div>
+                                            {% else %}
+                                                -
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ job.epochs }}</td>
+                                        <td>{{ job.final_accuracy|floatformat:3|default:"-" }}</td>
+                                        <td>{{ job.created_at|date:"M d, H:i" }}</td>
+                                        <td>
+                                            <a href="{% url 'job_detail' job.id %}" class="btn btn-sm btn-primary">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            {% if job.status == 'pending' %}
+                                                <a href="{% url 'start_job' job.id %}" class="btn btn-sm btn-success">
+                                                    <i class="fas fa-play"></i>
+                                                </a>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <div class="text-center py-4">
+                            <i class="fas fa-robot fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">No training jobs yet</h5>
+                            <p class="text-muted">Create your first training job to start training AI models.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <!-- Quick Actions -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-bolt"></i> Quick Actions</h5>
+                </div>
+                <div class="card-body">
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'job_create' %}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> New Training Job
+                        </a>
+                        <a href="{% url 'dataset_create' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-database"></i> Create Dataset
+                        </a>
+                        <a href="{% url 'create_dummy_dataset' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-magic"></i> Create Dummy Dataset
+                        </a>
+                        <a href="{% url 'model_evaluation' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-chart-line"></i> Evaluate Model
+                        </a>
+                        <a href="{% url 'template_list' %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-file-alt"></i> Training Templates
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Datasets -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-database"></i> Recent Datasets</h5>
+                </div>
+                <div class="card-body">
+                    {% if datasets %}
+                        {% for dataset in datasets %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <small class="d-block">{{ dataset.name }}</small>
+                                <small class="text-muted">{{ dataset.total_images }} images</small>
+                            </div>
+                            {% if dataset.is_ready %}
+                                <span class="badge bg-success">Ready</span>
+                            {% else %}
+                                <span class="badge bg-warning">Setup</span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No datasets created yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <!-- Recent Evaluations -->
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-bar"></i> Recent Evaluations</h5>
+                </div>
+                <div class="card-body">
+                    {% if recent_evaluations %}
+                        {% for eval in recent_evaluations %}
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <small class="d-block">{{ eval.model.name }}</small>
+                                <small class="text-muted">mAP: {{ eval.map_50|floatformat:3 }}</small>
+                            </div>
+                            <small>{{ eval.created_at|date:"M d" }}</small>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <p class="text-muted">No evaluations completed yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Monthly Jobs Chart
+const monthlyJobsCtx = document.getElementById('monthlyJobsChart').getContext('2d');
+const monthlyJobsData = {
+    labels: [{% for job in monthly_jobs %}'{{ job.month|date:"M" }}'{% if not forloop.last %},{% endif %}{% endfor %}],
+    datasets: [{
+        label: 'Training Jobs',
+        data: [{% for job in monthly_jobs %}{{ job.count }}{% if not forloop.last %},{% endif %}{% endfor %}],
+        borderColor: 'rgb(75, 192, 192)',
+        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+        tension: 0.1
+    }]
+};
+
+new Chart(monthlyJobsCtx, {
+    type: 'bar',
+    data: monthlyJobsData,
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    stepSize: 1
+                }
+            }
+        }
+    }
+});
+
+// Job Status Chart
+const jobStatusCtx = document.getElementById('jobStatusChart').getContext('2d');
+const jobStatusData = {
+    labels: ['Completed', 'Running', 'Pending', 'Failed'],
+    datasets: [{
+        data: [{{ completed_jobs }}, {{ running_jobs }}, {{ total_jobs|add:"-"|add:completed_jobs|add:"-"|add:running_jobs|add:"-"|add:failed_jobs }}, 0],
+        backgroundColor: [
+            '#28a745',
+            '#007bff',
+            '#ffc107',
+            '#dc3545'
+        ]
+    }]
+};
+
+new Chart(jobStatusCtx, {
+    type: 'doughnut',
+    data: jobStatusData,
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+
+// Auto-refresh for running jobs
+setInterval(function() {
+    // Check for running jobs and update progress
+    const runningJobRows = document.querySelectorAll('tr:has(.badge.bg-primary)');
+    if (runningJobRows.length > 0) {
+        // Could implement AJAX call to update job status
+        console.log('Checking for job updates...');
+    }
+}, 30000); // Update every 30 seconds
+</script>
+{% endblock %}
+<script src="https://sites.super.myninja.ai/_assets/ninja-daytona-script.js"></script>
